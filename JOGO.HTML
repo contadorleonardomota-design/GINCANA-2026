@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Desafio Supremo</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial, sans-serif;
+    background: radial-gradient(circle,#1f1c2c,#928dab);
+    color:white;
+    text-align:center;
+    transition:background 0.4s;
+}
+
+.tela{ display:none; padding:20px; }
+.ativa{ display:block; }
+
+h1,h2{ margin:10px 0; }
+
+button{
+    width:90%;
+    max-width:400px;
+    padding:15px;
+    margin:10px auto;
+    font-size:18px;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
+    display:block;
+}
+
+.miguel{ background:#00cc44; color:white; }
+.gabriel{ background:#ffd700; color:black; }
+.rafael{ background:#1e90ff; color:white; }
+
+#vidas{ font-size:30px; margin:10px; }
+
+.pergunta{
+    font-size:20px;
+    margin:20px 10px;
+}
+
+input{
+    width:90%;
+    max-width:400px;
+    padding:15px;
+    font-size:18px;
+    border-radius:10px;
+    border:none;
+}
+
+#timer{
+    font-size:22px;
+    margin-top:15px;
+}
+
+.info-box{
+    background:#00000060;
+    padding:15px;
+    border-radius:12px;
+    margin:15px;
+    font-size:15px;
+}
+
+canvas{
+    position:fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="confete"></canvas>
+
+<div id="inicio" class="tela ativa">
+<h1>ESCOLHA SUA EQUIPE</h1>
+<button class="miguel" onclick="abrirInfo('Miguel')">🗡️ Equipe Miguel</button>
+<button class="gabriel" onclick="abrirInfo('Gabriel')">📯 Equipe Gabriel</button>
+<button class="rafael" onclick="abrirInfo('Rafael')">🛡️ Equipe Rafael</button>
+</div>
+
+<div id="info" class="tela">
+<h2 id="tituloEquipe"></h2>
+
+<div class="info-box">
+❤️ 3 vidas<br>
+❌ Errou perde vida<br>
+💀 Última pergunta é morte súbita<br>
+⚡ Poder pode ser usado uma única vez
+</div>
+
+<h3>Escolha seu poder:</h3>
+
+<div class="info-box">
+🔎 <b>Revelar Primeira Letra</b><br>
+Mostra a primeira letra da resposta correta.
+</div>
+<button onclick="definirPoder(1)">Escolher Revelar Letra</button>
+
+<div class="info-box">
+🔢 <b>Contar Letras</b><br>
+Mostra quantas letras tem a resposta correta (sem espaços).
+</div>
+<button onclick="definirPoder(2)">Escolher Contar Letras</button>
+
+<div class="info-box">
+⏳ <b>Congelar Erro</b><br>
+Permite errar uma pergunta sem perder vida.
+</div>
+<button onclick="definirPoder(3)">Escolher Congelar Erro</button>
+</div>
+
+<div id="jogo" class="tela">
+<h2 id="nomeEquipe"></h2>
+<div id="vidas"></div>
+<div class="pergunta" id="pergunta"></div>
+
+<input type="text" id="resposta" placeholder="Digite sua resposta">
+<button onclick="responder()">Responder</button>
+
+<button id="btnPoder" onclick="usarPoder()">Usar Poder</button>
+<div id="infoPoder"></div>
+
+<div id="timer"></div>
+</div>
+
+<div id="derrota" class="tela">
+<h1>💀 DERROTA</h1>
+<h3 id="msgReinicio"></h3>
+</div>
+
+<div id="vitoria" class="tela">
+<h1>🏆 VITÓRIA!</h1>
+<h2 id="codigoFinal"></h2>
+</div>
+
+<script>
+
+let equipe="";
+let vidas=3;
+let perguntaAtual=0;
+let poderEscolhido=0;
+let poderUsado=false;
+let congelarErro=false;
+let tempoPergunta;
+let timer;
+
+const perguntasOriginais=[
+{p:"Antes de serem J7 eles eram quantos?", r:["j5"]},
+{p:"Antes de ser chamado de Pastoral, como era chamado?", r:["ministerios"]},
+{p:"Sirvo sem buscar reconhecimento, mas sou essencial. Quem sou?", r:["boa vontade"]},
+{p:"Se o estômago fala, eu respondo. Se sente fome, eu alimento, quem sou?", r:["cozinha"]},
+{p:"No encontro qual a primeira equipe que os jovens tem contato?", r:["externa"]},
+{p:"Coma coma...", r:["biscoitinho"]},
+{p:"Eu vou...", r:["andar de trem"]},
+{p:"Faz calor, tenho que beber água, ele é fora, mas tem dentro do encontro", r:["deserto"]},
+{p:"Quando anoitece, ninguém fala nada. Todos calados por bastante tempo", r:["longo silencio"]},
+
+{p:"Sou um dos bairros onde estavam as fotos. Sou aquele na margem, aquele que para chegar precisa subir, aquele que ri dos outros", r:["mangabeira"]},
+
+{p:"Na primeira prova surpresa, qual foi o único objeto igual para todos?", r:["camisa"]},
+
+{p:"Sou uma cor, sou um grupo, sou católico, sou litúrgica, estou no domingo e apareço na espera.", r:["rosa","cor rosa"]},
+
+{p:"Silvio Santos, mas não é ele.", r:["apresentadores"]}
+];
+
+let perguntas=[];
+
+function embaralhar(){
+    perguntas=[...perguntasOriginais].sort(()=>Math.random()-0.5);
+}
+
+function mostrarTela(id){
+    document.querySelectorAll(".tela").forEach(t=>t.classList.remove("ativa"));
+    document.getElementById(id).classList.add("ativa");
+}
+
+function abrirInfo(nome){
+    equipe=nome;
+    document.getElementById("tituloEquipe").innerText="Equipe "+nome;
+    mostrarTela("info");
+}
+
+function definirPoder(numero){
+    poderEscolhido=numero;
+    vidas=3;
+    perguntaAtual=0;
+    poderUsado=false;
+    congelarErro=false;
+    embaralhar();
+    mostrarTela("jogo");
+    document.getElementById("nomeEquipe").innerText="Equipe "+equipe;
+    atualizarVidas();
+    carregarPergunta();
+}
+
+function atualizarVidas(){
+    document.getElementById("vidas").innerHTML="❤️".repeat(vidas);
+}
+
+function carregarPergunta(){
+    document.getElementById("pergunta").innerText=perguntas[perguntaAtual].p;
+    document.getElementById("resposta").value="";
+    document.getElementById("infoPoder").innerHTML="";
+    iniciarTimer();
+}
+
+function iniciarTimer(){
+    clearInterval(timer);
+    tempoPergunta=60;
+    timer=setInterval(()=>{
+        tempoPergunta--;
+        document.getElementById("timer").innerText="Tempo: "+tempoPergunta+"s";
+        if(tempoPergunta<=0){
+            clearInterval(timer);
+            perderVida();
+        }
+    },1000);
+}
+
+function perderVida(){
+    vidas--;
+    atualizarVidas();
+
+    if(vidas<=0){
+        mostrarTela("derrota");
+        document.getElementById("msgReinicio").innerText="Reiniciando...";
+        setTimeout(()=>location.reload(),2000);
+    }
+}
+
+function responder(){
+    let resposta=document.getElementById("resposta").value
+        .toLowerCase().trim()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g,"");
+
+    if(resposta==="") return;
+
+    let corretas=perguntas[perguntaAtual].r.map(r =>
+        r.normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    );
+
+    if(corretas.includes(resposta)){
+        efeitoAcerto();
+        perguntaAtual++;
+        if(perguntaAtual>=perguntas.length){
+            mostrarTela("vitoria");
+            document.getElementById("codigoFinal").innerHTML="Código: <b>"+equipe.toUpperCase()+"-2026</b>";
+        }else{
+            carregarPergunta();
+        }
+    }else{
+        if(congelarErro){
+            congelarErro=false;
+            document.getElementById("infoPoder").innerHTML="⏳ Erro congelado!";
+            perguntaAtual++;
+            carregarPergunta();
+            return;
+        }
+        perderVida();
+    }
+}
+
+function usarPoder(){
+    if(poderUsado){
+        alert("⚡ Você já usou seu poder!");
+        return;
+    }
+
+    poderUsado=true;
+
+    let respostaCorreta=perguntas[perguntaAtual].r[0]
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g,"");
+
+    if(poderEscolhido===1){
+        document.getElementById("infoPoder").innerHTML=
+        "🔎 Começa com: <b>"+respostaCorreta.charAt(0).toUpperCase()+"</b>";
+    }
+
+    else if(poderEscolhido===2){
+        let tamanho=respostaCorreta.replace(/\s/g,"").length;
+        document.getElementById("infoPoder").innerHTML=
+        "🔢 A resposta tem <b>"+tamanho+"</b> letras";
+    }
+
+    else if(poderEscolhido===3){
+        congelarErro=true;
+        document.getElementById("infoPoder").innerHTML=
+        "⏳ Você pode errar uma vez sem perder vida!";
+    }
+}
+
+/* CONFETE */
+
+const canvas=document.getElementById("confete");
+const ctx=canvas.getContext("2d");
+
+function resizeCanvas(){
+    canvas.width=window.innerWidth;
+    canvas.height=window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener("resize",resizeCanvas);
+
+let particulas=[];
+
+function efeitoAcerto(){
+    particulas=[];
+    for(let i=0;i<60;i++){
+        particulas.push({
+            x:canvas.width/2,
+            y:canvas.height/2,
+            vx:(Math.random()-0.5)*8,
+            vy:(Math.random()-0.5)*8,
+            tamanho:Math.random()*6+2,
+            cor:`hsl(${Math.random()*360},100%,50%)`,
+            vida:80
+        });
+    }
+    animar();
+}
+
+function animar(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    particulas.forEach((p,i)=>{
+        p.x+=p.vx;
+        p.y+=p.vy;
+        p.vy+=0.05;
+        p.vida--;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.tamanho,0,2*Math.PI);
+        ctx.fillStyle=p.cor;
+        ctx.fill();
+        if(p.vida<=0) particulas.splice(i,1);
+    });
+    if(particulas.length>0) requestAnimationFrame(animar);
+}
+
+</script>
+</body>
+</html>
